@@ -1,0 +1,27 @@
+File name:           evidence/pcapng/04-stun-turn-r1.pcapng
+File type:           Wireshark/... - pcapng
+File encapsulation:  Ethernet
+File timestamp precision:  microseconds (6)
+Packet size limit:   file hdr: (not set)
+Number of packets:   4
+File size:           596 bytes
+Data size:           336 bytes
+Capture duration:    0.014052 seconds
+First packet time:   2026-11-29 15:29:08.313614
+Last packet time:    2026-11-29 15:29:08.327666
+Data byte rate:      23 kBps
+Data bit rate:       191 kbps
+Average packet size: 84.00 bytes
+Average packet rate: 284 packets/s
+SHA256:              17de39c6f47179feae196c35287fb37807beb772e6b8168f8de4adae99111454
+SHA1:                ad9a3bda622565a3d8167201fd946c9c4e7a5673
+Strict time order:   True
+Capture application: Editcap (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3)
+Number of interfaces in file: 1
+Interface #0 info:
+                     Encapsulation = Ethernet (1 - ether)
+                     Capture length = 262144
+                     Time precision = microseconds (6)
+                     Time ticks per second = 1000000
+                     Number of stat entries = 0
+                     Number of packets = 4

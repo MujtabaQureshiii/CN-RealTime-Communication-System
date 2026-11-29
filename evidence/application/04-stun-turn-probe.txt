@@ -1,0 +1,9 @@
+STUN Binding Request
+ Server: ('172.28.20.13', 3478)
+ Response type: 0x101
+ Response bytes: 40
+TURN Allocate Request
+ Server: ('172.28.20.13', 3478)
+ Response type: 0x113
+ Response bytes: 80
+ TURN error code: 401

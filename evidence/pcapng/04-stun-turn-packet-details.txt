@@ -1,0 +1,4 @@
+1	172.28.10.10	172.28.20.13	STUN	Binding Request
+2	172.28.20.13	172.28.10.10	STUN	Binding Success Response XOR-MAPPED-ADDRESS: 172.28.10.10:35107
+3	172.28.10.10	172.28.20.13	STUN	Allocate Request UDP
+4	172.28.20.13	172.28.10.10	STUN	Allocate Error Response error-code: 401 (Unauthenticated) with nonce realm: cn-clo3.demo

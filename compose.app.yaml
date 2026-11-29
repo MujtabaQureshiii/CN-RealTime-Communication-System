@@ -1,0 +1,29 @@
+services:
+  flask:
+    image: cn-clo3-flask:dev
+    command: ["python", "app.py"]
+    env_file:
+      - ./runtime/app.env
+    environment:
+      FLASK_HOST: "0.0.0.0"
+      FLASK_PORT: "5000"
+      CN_DATABASE_URI: "sqlite:////app/instance/db.sqlite"
+    volumes:
+      - ./app-src:/app:ro
+      - ./runtime/instance:/app/instance
+    networks:
+      transit:
+        ipv4_address: 172.28.20.10
+
+  signaling:
+    image: cn-clo3-signaling:dev
+    command: ["node", "server.js"]
+    env_file:
+      - ./runtime/app.env
+    environment:
+      SIGNALING_PORT: "8765"
+    volumes:
+      - ./app-src/signaling:/app/signaling:ro
+    networks:
+      transit:
+        ipv4_address: 172.28.20.11

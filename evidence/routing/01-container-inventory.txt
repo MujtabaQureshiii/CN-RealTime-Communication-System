@@ -1,0 +1,12 @@
+=== CN PROJECT CONTAINER INVENTORY ===
+2026-11-28T19:48:13+05:00
+
+NAME                          IMAGE                            COMMAND                  SERVICE        CREATED       STATUS             PORTS
+cn-clo3-routing-client-a-1    cn-clo3-routing-client-a         "/bin/bash -lc 'ip r…"   client-a       2 days ago    Up 3 hours         
+cn-clo3-routing-client-b-1    cn-clo3-routing-client-b         "/bin/bash -lc 'ip r…"   client-b       2 days ago    Up 3 hours         
+cn-clo3-routing-flask-1       cn-clo3-flask:dev                "python app.py"          flask          2 hours ago   Up About an hour   5000/tcp
+cn-clo3-routing-r1-1          cn-clo3-routing-r1               "/bin/bash -lc 'ip r…"   r1             2 days ago    Up 3 hours         
+cn-clo3-routing-r2-1          cn-clo3-routing-r2               "/bin/bash -lc 'ip r…"   r2             2 days ago    Up 3 hours         
+cn-clo3-routing-signaling-1   cn-clo3-signaling:dev            "docker-entrypoint.s…"   signaling      2 hours ago   Up 2 hours         8765/tcp
+cn-clo3-secure-proxy          nginx:stable-alpine              "/docker-entrypoint.…"   secure-proxy   2 days ago    Up 3 hours         80/tcp
+cn-clo3-turn                  coturn/coturn:4.19.2-r0-alpine   "docker-entrypoint.s…"   turn           2 hours ago   Up 2 hours         3478/tcp, 3478/udp, 5349/tcp, 5349/udp

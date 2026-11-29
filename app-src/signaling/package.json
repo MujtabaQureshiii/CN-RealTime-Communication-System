@@ -1,0 +1,13 @@
+{
+  "name": "cn-webrtc-signaling",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authenticated WebRTC signaling for CN project",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

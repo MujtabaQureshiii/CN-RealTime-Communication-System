@@ -1,0 +1,12 @@
+runtime/
+**/.env
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.git/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.pcapng
+**/uploads/
+**/instance/

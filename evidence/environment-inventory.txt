@@ -1,0 +1,6 @@
+=== CN PROJECT ENVIRONMENT ===
+2026-11-28T19:11:49+05:00
+Operating System: Ubuntu 24.04.5 LTS
+git version 2.43.0
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.0

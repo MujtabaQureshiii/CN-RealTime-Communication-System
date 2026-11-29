@@ -1,0 +1,2 @@
+TLS: TLSv1.3
+WebSocket: HTTP/1.1 101 Switching Protocols

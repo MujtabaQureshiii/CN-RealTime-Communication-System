@@ -1,0 +1,38 @@
+
+# CN PROJECT PRIVATE FILES
+.env
+.env.*
+*.env
+runtime/
+*.db
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+*.crt
+app-src/instance/
+app-src/uploads/
+
+# Python and Node.js
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+
+# Backups and temporary files
+backup-before-*/
+app-src/templates-before-offline/
+*.footer-backup
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Credential-bearing legacy server (review before publishing)
+
+# Local startup backup
+start-lab.sh.backup
+app-src/tempCodeRunnerFile.py

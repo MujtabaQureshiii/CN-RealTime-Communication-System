@@ -1,0 +1,4 @@
+Original ZIP included a TLS private key and certificate. They are intentionally excluded from the redistributed package.
+If using the legacy socket_app TLS demo, generate a new local certificate/key pair instead of reusing a distributed private key.
+Example with OpenSSL: openssl req -x509 -newkey rsa:3072 -keyout server.key -out server.crt -sha256 -days 7 -nodes -subj "/CN=localhost"
+The modern browser app uses Node signaling + WebRTC and does not use these files.

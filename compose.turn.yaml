@@ -1,0 +1,19 @@
+services:
+  turn:
+    image: coturn/coturn:4.19.2-r0-alpine
+    container_name: cn-clo3-turn
+
+    user: "0:0"
+
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+
+    volumes:
+      - ./runtime/turnserver.docker.conf:/etc/coturn/turnserver.conf:ro
+
+    networks:
+      transit:
+        ipv4_address: 172.28.20.13
+
+    restart: unless-stopped

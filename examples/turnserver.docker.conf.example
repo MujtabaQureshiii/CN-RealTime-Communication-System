@@ -1,0 +1,16 @@
+# Coturn Configuration Example
+# Copy to runtime/turnserver.docker.conf
+# Replace the example shared secret before starting.
+
+listening-port=3478
+listening-ip=172.28.20.13
+relay-ip=172.28.20.13
+realm=cn-lab.local
+fingerprint
+use-auth-secret
+static-auth-secret=REPLACE_WITH_RANDOM_TURN_SECRET
+min-port=49160
+max-port=49200
+no-multicast-peers
+no-tls
+log-file=stdout

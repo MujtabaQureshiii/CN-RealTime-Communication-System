@@ -1,0 +1,23 @@
+=== SUBNET A ===
+[{"Subnet":"172.28.10.0/24","Gateway":"172.28.10.254"}]
+=== TRANSIT NETWORK ===
+[{"Subnet":"172.28.20.0/24","Gateway":"172.28.20.254"}]
+=== SUBNET C ===
+[{"Subnet":"172.28.30.0/24","Gateway":"172.28.30.254"}]
+=== ASSIGNED CONTAINER IPS ===
+--- subnet_a ---
+cn-clo3-routing-client-a-1 172.28.10.10/24
+cn-clo3-routing-r1-1 172.28.10.1/24
+
+--- transit ---
+cn-clo3-routing-flask-1 172.28.20.10/24
+cn-clo3-routing-r2-1 172.28.20.2/24
+cn-clo3-secure-proxy 172.28.20.12/24
+cn-clo3-routing-signaling-1 172.28.20.11/24
+cn-clo3-routing-r1-1 172.28.20.1/24
+cn-clo3-turn 172.28.20.13/24
+
+--- subnet_c ---
+cn-clo3-routing-r2-1 172.28.30.1/24
+cn-clo3-routing-client-b-1 172.28.30.10/24
+

@@ -1,0 +1,13 @@
+# Copy to turnserver.conf and replace placeholders. Linux host/VM with public or LAN reachable IP.
+listening-port=3478
+fingerprint
+lt-cred-mech
+use-auth-secret
+static-auth-secret=REPLACE_WITH_SAME_SECRET_AS_TURN_SECRET
+realm=cnproject.local
+no-cli
+no-multicast-peers
+min-port=49160
+max-port=49200
+# For cloud servers behind NAT, uncomment and set PUBLIC_IP/PRIVATE_IP:
+# external-ip=PUBLIC_IP/PRIVATE_IP

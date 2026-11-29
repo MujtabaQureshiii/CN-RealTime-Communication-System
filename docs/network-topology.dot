@@ -1,0 +1,52 @@
+digraph CN_Routed_Topology {
+  graph [
+    label=<<B>REAL-TIME COMMUNICATION SYSTEM 2.0</B><BR/><FONT POINT-SIZE="13" COLOR="#526581">CLO-3 Docker routed topology  |  CS3001 Computer Networks  |  Fall 2026</FONT>>,
+    labelloc=t, labeljust=c, fontsize=22,
+    fontname="DejaVu Sans", bgcolor="#f8fafc", pad="0.30", nodesep="0.48", ranksep="1.05",
+    rankdir=LR, splines=polyline, outputorder=edgesfirst, compound=true
+  ];
+  node [fontname="DejaVu Sans", fontsize=12, shape=box, style="rounded,filled", penwidth=1.45,
+        color="#c6d4e4", fillcolor="#ffffff", fontcolor="#14253e", margin="0.18,0.14"];
+  edge [color="#53718f", arrowsize=0.74, penwidth=2.4, fontname="DejaVu Sans", fontsize=10, fontcolor="#415a77"];
+
+  subgraph cluster_a {
+    label=<<B>SUBNET A</B><BR/><FONT POINT-SIZE="12">172.28.10.0/24</FONT>>;
+    fontname="DejaVu Sans"; fontsize=14; fontcolor="#075985";
+    style="rounded,filled"; color="#9bd3f0"; fillcolor="#e8f7ff"; penwidth=1.8;
+    a [label=<<B>CLIENT A</B><BR/><FONT POINT-SIZE="11">Chrome + WebRTC</FONT><BR/><FONT POINT-SIZE="11" COLOR="#45617a">172.28.10.10</FONT>>, fillcolor="#ffffff", color="#5aa5d2"];
+  }
+
+  r1 [label=<<B>LINUX ROUTER R1</B><BR/><FONT POINT-SIZE="11">Subnet A: 172.28.10.1</FONT><BR/><FONT POINT-SIZE="11">Transit: 172.28.20.1</FONT><BR/><FONT POINT-SIZE="10" COLOR="#667c93">Static routing · IP forwarding</FONT>>, fillcolor="#e8ecff", color="#8194db"];
+
+  subgraph cluster_transit {
+    label=<<B>TRANSIT / SERVICE SUBNET</B><BR/><FONT POINT-SIZE="12">172.28.20.0/24</FONT>>;
+    fontname="DejaVu Sans"; fontsize=14; fontcolor="#155e5f";
+    style="rounded,filled"; color="#76c5bd"; fillcolor="#eaf8f5"; penwidth=2.0;
+    transit [shape=ellipse, label=<<B>Transit bridge</B><BR/><FONT POINT-SIZE="10">Docker network · 172.28.20.0/24</FONT>>, fillcolor="#1c8f87", fontcolor="white", color="#1c8f87", penwidth=1.4];
+    proxy [label=<<B>NGINX PROXY</B><BR/><FONT POINT-SIZE="11">172.28.20.12</FONT><BR/><FONT POINT-SIZE="10" COLOR="#45617a">HTTPS 5000 / WSS 8765</FONT>>, color="#60b0a6"];
+    flask [label=<<B>FLASK + SOCKET.IO</B><BR/><FONT POINT-SIZE="11">172.28.20.10:5000</FONT><BR/><FONT POINT-SIZE="10" COLOR="#45617a">Login · chat · files · API</FONT>>, color="#60b0a6"];
+    signaling [label=<<B>NODE.JS SIGNALING</B><BR/><FONT POINT-SIZE="11">172.28.20.11:8765</FONT><BR/><FONT POINT-SIZE="10" COLOR="#45617a">WebRTC SDP / ICE exchange</FONT>>, color="#60b0a6"];
+    turn [label=<<B>COTURN RELAY</B><BR/><FONT POINT-SIZE="11">172.28.20.13:3478</FONT><BR/><FONT POINT-SIZE="10" COLOR="#45617a">STUN / TURN UDP &amp; TCP</FONT><BR/><FONT POINT-SIZE="10" COLOR="#45617a">UDP relay 49160–49200</FONT>>, color="#60b0a6"];
+    { rank=same; proxy; flask; signaling; turn; }
+    proxy -> flask [style=dotted, color="#71aaa1", penwidth=1.7, arrowsize=0.55, label="HTTP :5000", constraint=false];
+    proxy -> signaling [style=dotted, color="#71aaa1", penwidth=1.7, arrowsize=0.55, label="WS :8765", constraint=false];
+    transit -> proxy [dir=none, style=dashed, color="#4a9f96", penwidth=1.5, constraint=false];
+    transit -> flask [dir=none, style=dashed, color="#4a9f96", penwidth=1.5, constraint=false];
+    transit -> signaling [dir=none, style=dashed, color="#4a9f96", penwidth=1.5, constraint=false];
+    transit -> turn [dir=none, style=dashed, color="#4a9f96", penwidth=1.5, constraint=false];
+  }
+
+  r2 [label=<<B>LINUX ROUTER R2</B><BR/><FONT POINT-SIZE="11">Transit: 172.28.20.2</FONT><BR/><FONT POINT-SIZE="11">Subnet C: 172.28.30.1</FONT><BR/><FONT POINT-SIZE="10" COLOR="#667c93">Static routing · IP forwarding</FONT>>, fillcolor="#e8ecff", color="#8194db"];
+
+  subgraph cluster_c {
+    label=<<B>SUBNET C</B><BR/><FONT POINT-SIZE="12">172.28.30.0/24</FONT>>;
+    fontname="DejaVu Sans"; fontsize=14; fontcolor="#075985";
+    style="rounded,filled"; color="#9bd3f0"; fillcolor="#e8f7ff"; penwidth=1.8;
+    b [label=<<B>CLIENT B</B><BR/><FONT POINT-SIZE="11">Chrome + WebRTC</FONT><BR/><FONT POINT-SIZE="11" COLOR="#45617a">172.28.30.10</FONT>>, fillcolor="#ffffff", color="#5aa5d2"];
+  }
+
+  a -> r1 [dir=both, label="172.28.10.0/24", minlen=1];
+  r1 -> transit [dir=both, minlen=1];
+  transit -> r2 [dir=both, minlen=1];
+  r2 -> b [dir=both, label="172.28.30.0/24", minlen=1];
+}

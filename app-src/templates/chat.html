@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - {{ username }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='chat.css', v='20261121-callpanel-1') }}">
+    <!-- Chat layout: keep the composer visible while ONLY the messages list scrolls.
+         Kept inline so deployment replaces just app.py and chat.html, not chat.css. -->
+    <style id="cn-chat-scroll-layout-fix">
+        html, body { height: 100%; }
+        .container { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+        .sidebar, .chat-area { min-height: 0; }
+        .chat-area { min-width: 0; overflow: hidden; }
+        #chatContent {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #chatContent .chat-header,
+        #chatContent .message-input-area { flex: 0 0 auto; }
+        #chatContent .messages {
+            flex: 1 1 auto;
+            min-height: 0;
+            min-width: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior-y: contain;
+        }
+        #chatContent .message-input { min-width: 0; }
+    </style>
+
+    <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/crypto-js.min.js') }}"></script>
+</head>
+
+<body>
+    <!-- Network Monitor Panel -->
+    <div class="network-monitor" id="networkMonitor">
+        <div class="monitor-header">
+            <div class="monitor-title">
+                <span class="encryption-indicator"></span>
+                Network Monitor
+            </div>
+            <div class="monitor-controls">
+                <button class="monitor-btn" onclick="clearPacketLog()">Clear</button>
+                <button class="monitor-btn" onclick="toggleMonitor()">−</button>
+            </div>
+        </div>
+        <div id="monitorContent">
+            <div class="monitor-stats">
+                <div class="stat-box">
+                    <div class="stat-label">PACKETS SENT</div>
+                    <div class="stat-value" id="packetsSent">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">PACKETS RECV</div>
+                    <div class="stat-value" id="packetsReceived">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">ENCRYPTED</div>
+                    <div class="stat-value" id="encryptedCount">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">DATA SIZE</div>
+                    <div class="stat-value" id="totalData">0 KB</div>
+                </div>
+            </div>
+            <div class="packet-log" id="packetLog">
+                <div style="color: #8696a0; text-align: center; padding: 20px;">
+                    Waiting for network activity...
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>{{ username }}</h2>
+                <button class="logout-btn" onclick="logout()">Logout</button>
+            </div>
+            <div class="user-list" id="userList">
+                <!-- Users will be populated here -->
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area">
+            <div id="emptyState" class="empty-state">
+                <div style="font-size: 80px;">💬</div>
+                <h3>Select a user to start chatting</h3>
+            </div>
+
+            <div id="chatContent" style="display: none;">
+                <div class="chat-header">
+                    <div class="chat-user-info">
+                        <div class="user-avatar" id="chatAvatar"></div>
+                        <div>
+                            <div class="user-name" id="chatUsername"></div>
+                            <div class="user-status">online</div>
+                        </div>
+                    </div>
+                    <button class="call-btn" id="callBtn" onclick="initiateCall()">
+                        📞 Voice Call
+                    </button>
+                </div>
+                <div class="messages" id="messages"></div>
+                <div class="message-input-area">
+                    <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)">
+                    <button class="file-btn" onclick="document.getElementById('fileInput').click()"
+                        title="Send file">📎</button>
+                    <input type="text" class="message-input" id="messageInput" placeholder="Type a message"
+                        onkeypress="handleKeyPress(event)">
+                    <button class="send-btn" onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<section class="cn-experiments" id="experimentLab" aria-label="WebRTC experiments">
+  <header class="lab-header">
+    <div class="lab-heading"><span class="lab-live-dot"></span><strong>WebRTC Experiment Lab</strong><small>Live network diagnostics</small></div>
+    <div class="lab-actions"><button type="button" id="labToggle" aria-expanded="true" aria-controls="labContent" onclick="toggleExperimentLab()" title="Collapse or expand lab">−</button></div>
+  </header>
+  <div id="labContent" class="lab-content">
+    <div class="lab-status"><span>Node signaling</span><strong id="signalingStatus">Connecting…</strong></div>
+    <div class="lab-status"><span>ICE servers</span><strong id="turnStatus">Loading…</strong></div>
+    <div class="lab-status"><span>Text route</span><strong id="dataChannelStatus">Socket.IO (no WebRTC call)</strong></div>
+    <label class="lab-relay"><input id="relayOnly" type="checkbox" onchange="setRelayMode(this)"> Force TURN relay for next call</label>
+    <div class="lab-status"><span>Current mode</span><strong id="modeStatus">Auto / direct preferred</strong></div>
+    <div class="lab-section-title">Application messaging <small>Live Socket.IO + DataChannel events</small></div>
+    <div class="lab-metric-grid">
+      <div class="lab-metric"><span>SENT</span><strong id="lab_messagesSent">0</strong></div>
+      <div class="lab-metric"><span>RECEIVED</span><strong id="lab_messagesReceived">0</strong></div>
+      <div class="lab-metric"><span>APP DATA</span><strong id="lab_appBytes">0 B</strong></div>
+      <div class="lab-metric"><span>TRANSPORT</span><strong id="lab_transport">Socket.IO</strong></div>
+    </div>
+    <div class="lab-packet-log" id="labEventLog" role="log" aria-live="polite"><div class="lab-empty">Waiting for messaging activity…</div></div>
+    <div class="lab-section-title">WebRTC voice-call metrics <small>Available during an established call</small></div>
+    <div class="lab-metric-grid">
+      <div class="lab-metric"><span>CALL STATE</span><strong id="metric_state">Not in call</strong></div>
+      <div class="lab-metric"><span>ICE PATH</span><strong id="metric_path">—</strong></div>
+      <div class="lab-metric"><span>RTT (ms)</span><strong id="metric_rttMs">—</strong></div>
+      <div class="lab-metric"><span>JITTER (ms)</span><strong id="metric_jitterMs">—</strong></div>
+      <div class="lab-metric"><span>PACKETS LOST</span><strong id="metric_lost">—</strong></div>
+      <div class="lab-metric"><span>AUDIO (kbps)</span><strong id="metric_bitrateKbps">—</strong></div>
+      <div class="lab-metric"><span>SETUP (ms)</span><strong id="metric_setupMs">—</strong></div>
+      <div class="lab-metric"><span>ICE GATHER (ms)</span><strong id="metric_iceGatherMs">—</strong></div>
+    </div>
+    <div class="lab-buttons"><button type="button" onclick="recordExperiment()">Record snapshot</button><button type="button" onclick="exportExperiments()">Export CSV</button><button type="button" onclick="clearExperimentLog()">Clear log</button></div>
+    <div class="lab-footnote" id="experimentCount">0 snapshots recorded</div>
+    <p class="lab-note">Text activity updates immediately. RTT, jitter, loss and audio bitrate require a connected WebRTC voice call; sending text alone will not populate these fields.</p>
+  </div>
+</section>
+    <!-- Call Modal -->
+    <div class="call-modal" id="callModal" role="dialog" aria-label="Voice call" aria-live="polite">
+        <div class="call-box">
+            <div class="call-avatar" id="callAvatar"></div>
+            <div class="call-status" id="callStatus"></div>
+            <div class="call-subtitle" id="callSubtitle"></div>
+            <div class="call-actions" id="callActions"></div>
+            <div class="call-chat-hint" id="callChatHint" hidden>Call stays connected while you chat.</div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const currentUser = {{ username | tojson }};
+        let selectedUser = null;
+        let peerConnection = null;
+        let localStream = null;
+        let remoteAudio = new Audio();
+
+        // Network Monitor Variables
+        let packetsSent = 0;
+        let packetsReceived = 0;
+        let encryptedCount = 0;
+        let totalDataSize = 0;
+        let ringtone = new Audio('/static/ringtone.mp3');
+        let isSocketConnected = false;
+        let audioEnabled = false;
+
+        // AES Encryption Key (shared secret - in production use key exchange)
+        const ENCRYPTION_KEY = "RealTimeCommunicationSystem2024SecureKey";
+
+        ringtone.loop = true;
+        remoteAudio.autoplay = true;
+
+        const config = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // AES Encryption/Decryption Functions
+        function encryptMessage(message) {
+            try {
+                const encrypted = CryptoJS.AES.encrypt(message, ENCRYPTION_KEY).toString();
+                console.log('🔒 Message encrypted');
+                return encrypted;
+            } catch (e) {
+                console.error('Encryption error:', e);
+                return message;
+            }
+        }
+
+        function decryptMessage(encryptedMessage) {
+            try {
+                const decrypted = CryptoJS.AES.decrypt(encryptedMessage, ENCRYPTION_KEY);
+                const plaintext = decrypted.toString(CryptoJS.enc.Utf8);
+                console.log('🔓 Message decrypted');
+                return plaintext;
+            } catch (e) {
+                console.error('Decryption error:', e);
+                return encryptedMessage;
+            }
+        }
+
+        // File Encryption/Decryption
+        function encryptFile(arrayBuffer) {
+            try {
+                const wordArray = CryptoJS.lib.WordArray.create(arrayBuffer);
+                const encrypted = CryptoJS.AES.encrypt(wordArray, ENCRYPTION_KEY).toString();
+                console.log('🔒 File encrypted');
+                return encrypted;
+            } catch (e) {
+                console.error('File encryption error:', e);
+                return null;
+            }
+        }
+
+        function decryptFile(encryptedData) {
+            try {
+                const decrypted = CryptoJS.AES.decrypt(encryptedData, ENCRYPTION_KEY);
+                const typedArray = convertWordArrayToUint8Array(decrypted);
+                console.log('🔓 File decrypted');
+                return typedArray;
+            } catch (e) {
+                console.error('File decryption error:', e);
+                return null;
+            }
+        }
+
+        function convertWordArrayToUint8Array(wordArray) {
+            const words = wordArray.words;
+            const sigBytes = wordArray.sigBytes;
+            const u8 = new Uint8Array(sigBytes);
+            for (let i = 0; i < sigBytes; i++) {
+                u8[i] = (words[i >>> 2] >>> (24 - (i % 4) * 8)) & 0xff;
+            }
+            return u8;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Enable audio on first user interaction
+        function enableAudio() {
+            if (!audioEnabled) {
+                ringtone.play().then(() => {
+                    ringtone.pause();
+                    ringtone.currentTime = 0;
+                    audioEnabled = true;
+                    console.log('Audio enabled for this session');
+                    document.getElementById('audioBanner').classList.remove('show');
+                }).catch(e => {
+                    console.log('Audio enable attempt:', e);
+                    // Show banner if audio is blocked
+                    if (!audioEnabled) {
+                        document.getElementById('audioBanner').classList.add('show');
+                    }
+                });
+            }
+        }
+
+        function enableAudioManually() {
+            ringtone.play().then(() => {
+                ringtone.pause();
+                ringtone.currentTime = 0;
+                audioEnabled = true;
+                console.log('Audio manually enabled');
+                document.getElementById('audioBanner').classList.remove('show');
+            }).catch(e => {
+                console.error('Failed to enable audio:', e);
+                alert('Please allow audio playback in your browser settings');
+            });
+        }
+
+        // Enable audio on any click or keypress
+        document.addEventListener('click', enableAudio, { once: false });
+        document.addEventListener('keypress', enableAudio, { once: false });
+
+        // Try to enable audio when page loads and show banner if it fails
+        window.addEventListener('load', () => {
+            setTimeout(enableAudio, 500);
+        });
+
+        // Socket events
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            isSocketConnected = true;
+            logPacket('SOCKET', 'RECV', 'Connection established', false);
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            isSocketConnected = false;
+            logPacket('SOCKET', 'SEND', 'Connection lost', false);
+        });
+
+        socket.on('user_list', (users) => {
+            logPacket('USER_LIST', 'RECV', users, false);
+            console.log('Received user list:', users);
+            console.log('Current user:', currentUser);
+            updateUserList(users);
+        });
+
+        socket.on('receive_message', (data) => {
+            logPacket('MESSAGE', 'RECV', data.message, data.encrypted);
+            if (!data.sender || typeof data.message !== 'string') return;
+            registerServerMessage(data);
+            recordAppActivity('received', 'Socket.IO', data.message.length);
+            // An initial incoming message must be visible even before selecting a contact.
+            if (!selectedUser) selectUser(data.sender);
+            if (data.sender === selectedUser) renderConversation(selectedUser);
+            else markUnread(data.sender);
+        });
+
+        socket.on('receive_file', (data) => {
+            logPacket('FILE', 'RECV', data.file_data || data.file_name, true);
+            registerServerFile(data);
+            if (!selectedUser) selectUser(data.sender);
+            if (data.sender === selectedUser) renderConversation(selectedUser);
+            else markUnread(data.sender);
+        });
+
+        socket.on('file_sent', (data) => {
+            registerServerFile(data);
+            console.log(`File ${data.file_name} saved for ${data.recipient}`);
+            if (data.recipient === selectedUser) renderConversation(selectedUser);
+        });
+        socket.on('file_error', (data) => {
+            alert(data?.reason || 'Could not save file. Please retry.');
+        });
+
+        socket.on('message_sent', (data) => {
+            registerServerMessage(data);
+            recordAppActivity('sent', 'Socket.IO', (data.message || '').length);
+            if (data.recipient === selectedUser) renderConversation(selectedUser);
+        });
+        socket.on('message_error', (data) => alert(data.reason || 'Could not send message.'));
+        socket.on('history_updated', data => {
+            if (!data || !data.peer) return;
+            if (!selectedUser) selectUser(data.peer);
+            else if (selectedUser === data.peer) loadConversation(data.peer);
+            else { markUnread(data.peer); loadConversation(data.peer); }
+        });
+
+        socket.on('incoming_call', async (data) => {
+            logPacket('VOICE_CALL', 'RECV', 'Incoming call', false);
+            showIncomingCall(data.caller, data.offer);
+        });
+
+        socket.on('call_answered', async (data) => {
+            logPacket('VOICE_CALL', 'RECV', 'Call answered', false);
+            await handleCallAnswer(data.answer);
+        });
+
+        socket.on('ice_candidate', async (data) => {
+            if (data.candidate && peerConnection) {
+                try {
+                    console.log('Adding ICE candidate');
+                    await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+                } catch (error) {
+                    console.error('Error adding ICE candidate:', error);
+                }
+            }
+        });
+
+        socket.on('call_ended', () => {
+            logPacket('VOICE_CALL', 'RECV', 'Call ended', false);
+            endCall();
+        });
+
+        function updateUserList(users) {
+            console.log('Updating user list with:', users);
+            const userList = document.getElementById('userList');
+            userList.innerHTML = '';
+
+            users.forEach(username => {
+                console.log('Processing user:', username, 'Current user:', currentUser);
+                if (username !== currentUser) {
+                    const userItem = document.createElement('div');
+                    userItem.className = 'user-item';
+                    userItem.dataset.username=username;
+                    if(unreadPeers.has(username))userItem.classList.add('unread');
+                    if (username === selectedUser) {
+                        userItem.classList.add('active');
+                    }
+                    userItem.onclick = () => selectUser(username);
+
+                    userItem.innerHTML = `
+                        <div class="user-avatar">${username.charAt(0).toUpperCase().replace(/[&<>"']/g, '')}</div>
+                        <div class="user-info">
+                            <div class="user-name">${username}</div>
+                            <div class="user-status">online</div>
+                        </div>
+                    `;
+
+                    userList.appendChild(userItem);
+                }
+            });
+        }
+
+        // Server-synchronized conversations, supplemented by browser cache for DataChannel messages.
+        // Old local cache is imported once for messages not previously stored by the server.
+        const chatHistoryKey = `cn-chat-history-v1:${currentUser}`;
+        const chatHistories = {};
+        const unreadPeers = new Set();
+        const historyLoadSeq = {};
+        let localLegacy = {};
+        try { localLegacy = JSON.parse(localStorage.getItem(chatHistoryKey) || '{}') || {}; }
+        catch (err) { console.warn('Old history unreadable', err); }
+
+        function saveTextHistory(peer, text, type, sender, id = null) {
+            if (!peer || typeof text !== 'string') return;
+            const items = chatHistories[peer] ||= [];
+            if (id != null && items.some(x => x.id === id)) return;
+            items.push({text, type, sender: sender || null, id, at: Date.now()});
+        }
+        function registerServerMessage(data) {
+            const peer = data.sender === currentUser ? data.recipient : data.sender;
+            if (!peer) return;
+            const text = data.encrypted ? decryptMessage(data.message) : data.message;
+            saveTextHistory(peer, text, data.sender === currentUser ? 'sent' : 'received', data.sender, data.id);
+        }
+        function registerServerFile(data) {
+            const peer = data.sender === currentUser ? data.recipient : data.sender;
+            if (!peer || !Number.isInteger(data.id)) return;
+            const items = chatHistories[peer] ||= [];
+            if (items.some(item => item.id === data.id)) return;
+            items.push({
+                id: data.id, kind: 'file', fileName: data.file_name,
+                fileSize: data.file_size, fileUrl: data.file_url || `/api/files/${data.id}`,
+                type: data.sender === currentUser ? 'sent' : 'received',
+                sender: data.sender, at: Date.parse(data.created_at) || Date.now()
+            });
+        }
+        async function loadConversation(peer) {
+            const seq = historyLoadSeq[peer] = (historyLoadSeq[peer] || 0) + 1;
+            try {
+                const response = await fetch(`/api/messages/${encodeURIComponent(peer)}`, {cache:'no-store'});
+                if (!response.ok) throw Error(`History request ${response.status}`);
+                const data = await response.json();
+                if (historyLoadSeq[peer] !== seq) return;
+                const serverItems = (data.messages || []).map(m => {
+                    const common = {
+                        id: m.id, type: m.sender === currentUser ? 'sent' : 'received',
+                        sender: m.sender, at: Date.parse(m.created_at) || 0
+                    };
+                    if (m.transport === 'file') {
+                        return {...common, kind: 'file', fileName: m.file_name,
+                                fileSize: m.file_size, fileUrl: m.file_url};
+                    }
+                    return {...common, text: m.encrypted ? decryptMessage(m.message) : m.message};
+                });
+                // Preserve live events received while history was fetching, and unsynced DataChannel entries.
+                const live = (chatHistories[peer] || []).filter(item=>
+                    !serverItems.some(m=>m.id===item.id ||
+                        (item.id==null && item.type===m.type && item.text===m.text)));
+
+                chatHistories[peer] = [...serverItems,...live];
+                if(selectedUser === peer) renderConversation(peer);
+            } catch (error) {
+                console.warn('Chat history fetch failed; using cached history',error);
+                if(selectedUser === peer) renderConversation(peer);
+            }
+        }
+        function renderConversation(peer) {
+            if(peer !== selectedUser)return;
+            document.getElementById('messages').replaceChildren();
+            (chatHistories[peer] || []).forEach(entry => {
+                if (entry.kind === 'file') addFileMessage(entry);
+                else addMessage(entry.text, entry.type, entry.sender || null, false);
+            });
+        }
+        function markUnread(peer) {
+            unreadPeers.add(peer);
+            document.querySelectorAll('.user-item').forEach(item=>{
+                if(item.dataset.username===peer)item.classList.add('unread');
+            });
+        }
+        function selectUser(username) {
+            selectedUser = username;
+            unreadPeers.delete(username);
+            document.getElementById('emptyState').style.display = 'none';
+            const chatContent = document.getElementById('chatContent');
+            chatContent.style.display = 'flex';
+            chatContent.style.flex = '1';
+            chatContent.style.flexDirection = 'column';
+            document.getElementById('chatUsername').textContent = username;
+            document.getElementById('chatAvatar').textContent = username.charAt(0).toUpperCase();
+            if (!chatHistories[username] && Array.isArray(localLegacy[username])) {
+                chatHistories[username] = localLegacy[username].map(m=>({...m,id:null}));
+            }
+            renderConversation(username);
+            loadConversation(username);
+            document.querySelectorAll('.user-item').forEach(item=>{
+                item.classList.toggle('active',item.dataset.username===username);
+                item.classList.toggle('unread',unreadPeers.has(item.dataset.username));
+            });
+        }
+        function sendMessage() {
+            const input=document.getElementById('messageInput');
+            const message=input.value.trim();
+            if (!message || !selectedUser) return;
+            if (dataChannelSend(message)) {
+                addMessage(message,'sent');
+                input.value='';
+                return;
+            }
+            if (!isSocketConnected) return alert('Waiting for chat connection. Please try again.');
+            const encryptedMessage=encryptMessage(message);
+            socket.emit('send_message',{recipient:selectedUser,message:encryptedMessage,encrypted:true});
+            logPacket('MESSAGE','SEND',encryptedMessage,true);
+            // Wait for server acknowledgement so history and displayed delivery are consistent.
+            input.value='';
+        }
+        function addMessage(text,type,sender=null,save=true) {
+            if(save)saveTextHistory(selectedUser,text,type,sender);
+            const messages=document.getElementById('messages');
+            const el=document.createElement('div');el.className=`message ${type}`;
+            const content=document.createElement('div');content.className='message-content';
+            if(type==='received'&&sender){const n=document.createElement('div');n.className='message-sender';n.textContent=sender;content.appendChild(n);}
+            const msg=document.createElement('div');msg.textContent=text;content.appendChild(msg);
+            el.appendChild(content);messages.appendChild(el);messages.scrollTop=messages.scrollHeight;
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!selectedUser) {
+                alert('Please select a user first');
+                return;
+            }
+
+            // Check file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB');
+                return;
+            }
+
+            if (!isSocketConnected) {
+                alert('Waiting for chat connection. Please try again.');
+                return;
+            }
+            const recipient = selectedUser;  // Preserve recipient if selection changes during encryption.
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const arrayBuffer = e.target.result;
+
+                // Encrypt file
+                const encryptedData = encryptFile(arrayBuffer);
+
+                if (encryptedData) {
+                    // Send encrypted file
+                    socket.emit('send_file', {
+                        recipient: recipient,
+                        file_data: encryptedData,
+                        file_name: file.name,
+                        file_size: file.size
+                    });
+
+                    logPacket('FILE', 'SEND', encryptedData, true);
+                    // Display only after the server confirms persistent storage.
+                    // This also keeps the message in history after a refresh.
+                } else {
+                    alert('Failed to encrypt file');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+
+            // Reset input
+            event.target.value = '';
+        }
+
+        function addFileMessage(entry) {
+            const messages = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${entry.type}`;
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+            if (entry.type === 'received' && entry.sender) {
+                const senderLabel = document.createElement('div');
+                senderLabel.className = 'message-sender';
+                senderLabel.textContent = entry.sender;
+                content.appendChild(senderLabel);
+            }
+
+            const card = document.createElement('div');
+            card.className = 'file-message';
+            const icon = document.createElement('div');
+            icon.className = 'file-icon';
+            icon.textContent = '📄';
+            const info = document.createElement('div');
+            info.className = 'file-info';
+            const name = document.createElement('div');
+            name.className = 'file-name';
+            name.textContent = entry.fileName;
+            const size = document.createElement('div');
+            size.className = 'file-size';
+            size.textContent = formatFileSize(entry.fileSize);
+            info.append(name, size);
+            const button = document.createElement('button');
+            button.className = 'download-btn';
+            button.type = 'button';
+            button.textContent = '⬇ Download';
+            button.onclick = (event) => { event.stopPropagation(); downloadStoredFile(entry); };
+            card.onclick = () => downloadStoredFile(entry);
+            card.append(icon, info, button);
+            content.appendChild(card);
+            messageDiv.appendChild(content);
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        async function downloadStoredFile(entry) {
+            try {
+                const response = await fetch(entry.fileUrl, {
+                    credentials: 'same-origin', cache: 'no-store'
+                });
+                if (!response.ok) throw Error(`File request failed: ${response.status}`);
+                const result = await response.json();
+                if (typeof result.file_data !== 'string') throw Error('Missing encrypted file data');
+                const decryptedData = decryptFile(result.file_data);
+                if (!decryptedData) throw Error('Could not decrypt attachment');
+                const blob = new Blob([decryptedData]);
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = entry.fileName;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                console.log(`File ${entry.fileName} downloaded`);
+            } catch (error) {
+                console.error('Attachment download failed:', error);
+                alert('Could not download the attachment. Check your connection and try again.');
+            }
+        }
+
+        async function initiateCall() {
+            if (!selectedUser) return;
+            // Do not drop the established call when switching contacts and clicking Call.
+            if (peerConnection || localStream) {
+                alert('A voice call is already in progress. End that call before starting another.');
+                return;
+            }
+            if (!signalingJoined) return alert('Node.js signaling server is not connected. Start RUN_PROJECT.bat and refresh.');
+            callStartedAt=performance.now();
+
+            // Clean up any existing call first
+            if (peerConnection || localStream) {
+                console.log('Cleaning up existing call before starting new one');
+                endCall();
+            }
+
+            try {
+                console.log('Requesting microphone access...');
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                console.log('Microphone access granted');
+
+                peerConnection = new RTCPeerConnection(config);
+                configurePeerExtension(true);
+
+                localStream.getTracks().forEach(track => {
+                    console.log('Adding local track:', track);
+                    peerConnection.addTrack(track, localStream);
+                });
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        console.log('Sending ICE candidate');
+                        sendSignal('candidate', activeCallPeer || selectedUser, {
+                            candidate: event.candidate.toJSON()
+                        });
+                    }
+                };
+
+                peerConnection.ontrack = (event) => {
+                    console.log('=== INITIATOR: Received remote track ===');
+                    console.log('Track kind:', event.track.kind);
+                    console.log('Track enabled:', event.track.enabled);
+                    console.log('Track readyState:', event.track.readyState);
+                    console.log('Streams:', event.streams);
+
+                    if (event.streams && event.streams[0]) {
+                        console.log('Setting remote audio source');
+                        remoteAudio.srcObject = event.streams[0];
+                        remoteAudio.volume = 1.0;
+
+                        // Force play
+                        remoteAudio.play().then(() => {
+                            console.log('✓ Remote audio playing successfully');
+                            console.log('Audio tracks:', event.streams[0].getAudioTracks());
+                        }).catch(e => {
+                            console.error('✗ Error playing remote audio:', e);
+                        });
+                    } else {
+                        console.error('✗ No remote stream in event');
+                    }
+                };
+
+                peerConnection.addEventListener('connectionstatechange', () => {
+                    console.log('Connection state:', peerConnection.connectionState);
+                    if (peerConnection && (peerConnection.connectionState === 'disconnected' ||
+                        peerConnection.connectionState === 'failed' ||
+                        peerConnection.connectionState === 'closed')) {
+                        console.log('Connection ended, cleaning up');
+                        setTimeout(() => endCall(), 100);
+                    }
+                });
+
+                const offer = await peerConnection.createOffer({
+                    offerToReceiveAudio: true
+                });
+                await peerConnection.setLocalDescription(offer);
+                console.log('Sending call offer with audio receive enabled');
+
+                sendSignal('offer', activeCallPeer || selectedUser, {description:offer});
+
+                logPacket('VOICE_CALL', 'SEND', 'Call initiated', false);
+                showCallModal(selectedUser, 'Calling...', 'outgoing');
+            } catch (error) {
+                console.error('Error initiating call:', error);
+                alert('Could not access microphone. Please check permissions.');
+                endCall();
+            }
+        }
+
+        async function showIncomingCall(caller, offer) {
+            selectUser(caller);
+
+            // Try to play ringtone
+            ringtone.play().then(() => {
+                console.log('Ringtone playing');
+            }).catch(e => {
+                console.log('Could not play ringtone:', e);
+                // Show banner if audio is still blocked
+                if (!audioEnabled) {
+                    document.getElementById('audioBanner').classList.add('show');
+                }
+            });
+
+            showCallModal(caller, `${caller} is calling...`, 'incoming', offer);
+        }
+
+        async function acceptCall(offer) {
+            callStartedAt=performance.now();
+            ringtone.pause();
+            ringtone.currentTime = 0;
+
+            // Clean up any existing call first
+            if (peerConnection || localStream) {
+                console.log('Cleaning up existing call before accepting new one');
+                if (peerConnection) {
+                    peerConnection.close();
+                    peerConnection = null;
+                }
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                    localStream = null;
+                }
+            }
+
+            try {
+                console.log('Accepting call, requesting microphone...');
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                console.log('Microphone access granted');
+
+                peerConnection = new RTCPeerConnection(config);
+                configurePeerExtension(false);
+
+                localStream.getTracks().forEach(track => {
+                    console.log('Adding local track:', track);
+                    peerConnection.addTrack(track, localStream);
+                });
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        console.log('Sending ICE candidate');
+                        sendSignal('candidate', activeCallPeer || selectedUser, {
+                            candidate: event.candidate.toJSON()
+                        });
+                    }
+                };
+
+                peerConnection.ontrack = (event) => {
+                    console.log('=== ANSWERER: Received remote track ===');
+                    console.log('Track kind:', event.track.kind);
+                    console.log('Track enabled:', event.track.enabled);
+                    console.log('Track readyState:', event.track.readyState);
+                    console.log('Streams:', event.streams);
+
+                    if (event.streams && event.streams[0]) {
+                        console.log('Setting remote audio source');
+                        remoteAudio.srcObject = event.streams[0];
+                        remoteAudio.volume = 1.0;
+
+                        // Force play
+                        remoteAudio.play().then(() => {
+                            console.log('✓ Remote audio playing successfully');
+                            console.log('Audio tracks:', event.streams[0].getAudioTracks());
+                        }).catch(e => {
+                            console.error('✗ Error playing remote audio:', e);
+                        });
+                    } else {
+                        console.error('✗ No remote stream in event');
+                    }
+                };
+
+                peerConnection.addEventListener('connectionstatechange', () => {
+                    console.log('Connection state:', peerConnection.connectionState);
+                    if (peerConnection && (peerConnection.connectionState === 'disconnected' ||
+                        peerConnection.connectionState === 'failed' ||
+                        peerConnection.connectionState === 'closed')) {
+                        console.log('Connection ended, cleaning up');
+                        setTimeout(() => endCall(), 100);
+                    }
+                });
+
+                console.log('Setting remote description');
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+                await flushQueuedIce();
+                const answer = await peerConnection.createAnswer({
+                    offerToReceiveAudio: true
+                });
+                await peerConnection.setLocalDescription(answer);
+                console.log('Sending answer with audio receive enabled');
+
+                sendSignal('answer', activeCallPeer || selectedUser, {description:answer});
+
+                showCallModal(selectedUser, 'Connected', 'active');
+            } catch (error) {
+                console.error('Error accepting call:', error);
+                alert('Could not access microphone. Please check permissions.');
+                rejectCall();
+            }
+        }
+
+        async function handleCallAnswer(answer) {
+            console.log('=== Handling call answer ===');
+            console.log('Answer SDP:', answer);
+
+            if (!peerConnection) {
+                console.error('✗ No peer connection exists!');
+                return;
+            }
+
+            try {
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+                await flushQueuedIce();
+                console.log('✓ Remote description set successfully');
+                console.log('Peer connection state:', peerConnection.connectionState);
+                console.log('ICE connection state:', peerConnection.iceConnectionState);
+                console.log('Signaling state:', peerConnection.signalingState);
+
+                showCallModal(selectedUser, 'Connected', 'active');
+            } catch (error) {
+                console.error('✗ Error setting remote description:', error);
+            }
+        }
+
+        function rejectCall() {
+            console.log('Rejecting call');
+            ringtone.pause();
+            ringtone.currentTime = 0;
+
+            if (selectedUser) {
+                sendSignal('reject', activeCallPeer || selectedUser);
+            }
+
+            endCall();
+        }
+
+        function endCall() {
+            stopStats();
+            if(dataChannel){dataChannel.close();dataChannel=null;}
+            queuedIce=[];
+            activeCallPeer=null;
+            currentMetrics.state='Not in call';
+            updateMetrics();
+            extInfo('dataChannelStatus','DataChannel closed');
+            console.log('Ending call and cleaning up...');
+
+            ringtone.pause();
+            ringtone.currentTime = 0;
+
+            // Close peer connection
+            if (peerConnection) {
+                peerConnection.ontrack = null;
+                peerConnection.onicecandidate = null;
+                peerConnection.onconnectionstatechange = null;
+                peerConnection.close();
+                peerConnection = null;
+                console.log('Peer connection closed');
+            }
+
+            // Stop all local tracks
+            if (localStream) {
+                localStream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('Stopped local track:', track.kind);
+                });
+                localStream = null;
+            }
+
+            // Clear remote audio
+            if (remoteAudio.srcObject) {
+                remoteAudio.srcObject.getTracks().forEach(track => track.stop());
+                remoteAudio.srcObject = null;
+                remoteAudio.pause();
+            }
+
+            document.getElementById('callModal').classList.remove('active', 'connected');
+            document.getElementById('callChatHint').hidden = true;
+            console.log('Call cleanup complete');
+        }
+
+        function hangupCurrentCall() {
+            // Chat selection can change while calling; signaling must target the call peer.
+            const peer = activeCallPeer || selectedUser;
+            if (peer) sendSignal('hangup', peer);
+            endCall();
+        }
+
+        function focusCallChat() {
+            const peer = activeCallPeer;
+            if (peer && selectedUser !== peer) selectUser(peer);
+            document.getElementById('messageInput')?.focus();
+        }
+
+        function showCallModal(username, status, type, offer = null) {
+            const modal = document.getElementById('callModal');
+            const avatar = document.getElementById('callAvatar');
+            const statusEl = document.getElementById('callStatus');
+            const subtitle = document.getElementById('callSubtitle');
+            const actions = document.getElementById('callActions');
+            const isConnected = type === 'active';
+            modal.classList.toggle('connected', isConnected);
+            document.getElementById('callChatHint').hidden = !isConnected;
+
+            avatar.textContent = username.charAt(0).toUpperCase();
+            statusEl.textContent = username;
+            subtitle.textContent = status;
+
+            if (type === 'incoming') {
+                actions.innerHTML = `
+                    <button class="call-action-btn accept-btn" onclick="acceptCall(${JSON.stringify(offer).replace(/"/g, '&quot;')})">✓</button>
+                    <button class="call-action-btn reject-btn" onclick="rejectCall()">✕</button>
+                `;
+            } else {
+                actions.innerHTML = `
+                    ${isConnected ? '<button type="button" class="call-action-btn chat-during-call-btn" title="Chat while calling" aria-label="Return to chat" onclick="focusCallChat()">💬</button>' : ''}
+                    <button type="button" class="call-action-btn end-call-btn" title="End voice call" aria-label="End voice call" onclick="hangupCurrentCall()">✕</button>
+                `;
+            }
+
+            modal.classList.add('active');
+        }
+
+        function logout() {
+            window.location.href = '/logout';
+        }
+
+        // Network Monitor Functions
+        function logPacket(type, direction, data, encrypted = false) {
+            const timestamp = new Date().toLocaleTimeString();
+            const packetLog = document.getElementById('packetLog');
+
+            // Clear initial message
+            if (packetLog.children.length === 1 && packetLog.children[0].textContent.includes('Waiting')) {
+                packetLog.innerHTML = '';
+            }
+
+            // Calculate data size
+            let dataSize = 0;
+            if (typeof data === 'string') {
+                dataSize = new Blob([data]).size;
+            } else if (data) {
+                dataSize = JSON.stringify(data).length;
+            }
+
+            totalDataSize += dataSize;
+
+            // Update counters
+            if (direction === 'SEND') {
+                packetsSent++;
+                document.getElementById('packetsSent').textContent = packetsSent;
+            } else {
+                packetsReceived++;
+                document.getElementById('packetsReceived').textContent = packetsReceived;
+            }
+
+            if (encrypted) {
+                encryptedCount++;
+                document.getElementById('encryptedCount').textContent = encryptedCount;
+            }
+
+            document.getElementById('totalData').textContent = (totalDataSize / 1024).toFixed(2) + ' KB';
+
+            // Create packet entry
+            const entry = document.createElement('div');
+            entry.className = 'packet-entry';
+
+            const encryptedBadge = encrypted ? '<span class="packet-encrypted">[AES-256]</span>' : '';
+            const arrow = direction === 'SEND' ? '↑' : '↓';
+
+            entry.innerHTML = `
+                <div>
+                    <span class="packet-type">${arrow} ${type}</span>
+                    ${encryptedBadge}
+                    <span class="packet-time">${timestamp}</span>
+                </div>
+                <div class="packet-details">
+                    ${direction} • ${dataSize} bytes
+                    ${encrypted ? ' • Encrypted' : ''}
+                </div>
+            `;
+
+            packetLog.insertBefore(entry, packetLog.firstChild);
+
+            // Keep only last 20 entries
+            while (packetLog.children.length > 20) {
+                packetLog.removeChild(packetLog.lastChild);
+            }
+        }
+
+        function toggleMonitor() {
+            const monitor = document.getElementById('networkMonitor');
+            const content = document.getElementById('monitorContent');
+            const btn = event.target;
+
+            if (monitor.classList.contains('minimized')) {
+                monitor.classList.remove('minimized');
+                content.style.display = 'block';
+                btn.textContent = '−';
+            } else {
+                monitor.classList.add('minimized');
+                content.style.display = 'none';
+                btn.textContent = '+';
+            }
+        }
+
+        function clearPacketLog() {
+            document.getElementById('packetLog').innerHTML = `
+                <div style="color: #8696a0; text-align: center; padding: 20px;">
+                    Packet log cleared
+                </div>
+            `;
+            packetsSent = 0;
+            packetsReceived = 0;
+            encryptedCount = 0;
+            totalDataSize = 0;
+            document.getElementById('packetsSent').textContent = '0';
+            document.getElementById('packetsReceived').textContent = '0';
+            document.getElementById('encryptedCount').textContent = '0';
+            document.getElementById('totalData').textContent = '0 KB';
+        }
+    </script>
+    <script src="{{ url_for('static', filename='webrtc_extensions.js', v='20261121-callpanel-1') }}"></script>
+</body>
+
+</html>

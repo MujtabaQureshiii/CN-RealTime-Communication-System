@@ -1,0 +1,9 @@
+/.venv/
+/venv/
+/node_modules/
+/signaling/node_modules/
+/.env
+/instance/
+/__pycache__/
+*.pyc
+*.log

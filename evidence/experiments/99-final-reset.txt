@@ -1,0 +1,6 @@
+=== CONFIGURING R1: reset ===
+R1 interface: eth0
+Normal network restored
+=== ACTIVE QUEUE SETTINGS ===
+qdisc noqueue 0: root refcnt 2 
+SUCCESS: All network impairments removed

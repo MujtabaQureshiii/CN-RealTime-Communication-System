@@ -1,0 +1,8 @@
+20:10:18.880760 IP 172.28.10.10 > 172.28.30.10: ICMP echo request, id 12, seq 1, length 64
+20:10:18.880924 IP 172.28.30.10 > 172.28.10.10: ICMP echo reply, id 12, seq 1, length 64
+20:10:19.889679 IP 172.28.10.10 > 172.28.30.10: ICMP echo request, id 12, seq 2, length 64
+20:10:19.889760 IP 172.28.30.10 > 172.28.10.10: ICMP echo reply, id 12, seq 2, length 64
+20:10:20.915503 IP 172.28.10.10 > 172.28.30.10: ICMP echo request, id 12, seq 3, length 64
+20:10:20.915561 IP 172.28.30.10 > 172.28.10.10: ICMP echo reply, id 12, seq 3, length 64
+20:10:21.938397 IP 172.28.10.10 > 172.28.30.10: ICMP echo request, id 12, seq 4, length 64
+20:10:21.938465 IP 172.28.30.10 > 172.28.10.10: ICMP echo reply, id 12, seq 4, length 64

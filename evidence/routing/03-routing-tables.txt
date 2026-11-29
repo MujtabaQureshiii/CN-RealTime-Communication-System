@@ -1,0 +1,54 @@
+=== CN PROJECT ROUTING TABLE EVIDENCE ===
+2026-11-28T20:07:45+05:00
+
+=================================
+DEVICE: r1
+=================================
+--- IPv4 Interfaces ---
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if13        UP             172.28.10.1/24 
+eth1@if14        UP             172.28.20.1/24 
+--- Routing Table ---
+172.28.10.0/24 dev eth0 proto kernel scope link src 172.28.10.1 
+172.28.20.0/24 dev eth1 proto kernel scope link src 172.28.20.1 
+172.28.30.0/24 via 172.28.20.2 dev eth1 
+--- IP Forwarding ---
+1
+
+=================================
+DEVICE: r2
+=================================
+--- IPv4 Interfaces ---
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if15        UP             172.28.30.1/24 
+eth1@if16        UP             172.28.20.2/24 
+--- Routing Table ---
+172.28.10.0/24 via 172.28.20.1 dev eth1 
+172.28.20.0/24 dev eth1 proto kernel scope link src 172.28.20.2 
+172.28.30.0/24 dev eth0 proto kernel scope link src 172.28.30.1 
+--- IP Forwarding ---
+1
+
+=================================
+DEVICE: client-a
+=================================
+--- IPv4 Interfaces ---
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if10        UP             172.28.10.10/24 
+--- Routing Table ---
+default via 172.28.10.1 dev eth0 
+172.28.10.0/24 dev eth0 proto kernel scope link src 172.28.10.10 
+--- IP Forwarding ---
+1
+
+=================================
+DEVICE: client-b
+=================================
+--- IPv4 Interfaces ---
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if11        UP             172.28.30.10/24 
+--- Routing Table ---
+default via 172.28.30.1 dev eth0 
+172.28.30.0/24 dev eth0 proto kernel scope link src 172.28.30.10 
+--- IP Forwarding ---
+1

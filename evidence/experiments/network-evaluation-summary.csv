@@ -1,0 +1,4 @@
+condition,runs,mean_packet_loss_pct,sd_packet_loss_pct,mean_rtt_ms,sd_rtt_ms
+baseline,3,0.0,0.0,0.101,0.005
+delay100,3,0.0,0.0,100.722,0.071
+loss2,3,2.0,1.0,0.118,0.008
